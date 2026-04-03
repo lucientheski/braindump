@@ -93,6 +93,30 @@ export function useTasks() {
     return streak
   })
 
+  function exportTasks(): string {
+    return JSON.stringify({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      tasks: tasks.value,
+    }, null, 2)
+  }
+
+  function importTasks(json: string) {
+    const data = JSON.parse(json)
+    const incoming: Task[] = data.tasks ?? data
+    if (!Array.isArray(incoming)) throw new Error('Invalid data format')
+    doc.transact(() => {
+      yTasks.delete(0, yTasks.length)
+      yTasks.push(incoming)
+    })
+  }
+
+  function clearAllTasks() {
+    doc.transact(() => {
+      yTasks.delete(0, yTasks.length)
+    })
+  }
+
   return {
     tasks,
     addTask,
@@ -102,5 +126,8 @@ export function useTasks() {
     completedToday,
     totalTasks,
     currentStreak,
+    exportTasks,
+    importTasks,
+    clearAllTasks,
   }
 }

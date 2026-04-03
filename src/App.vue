@@ -4,14 +4,16 @@ import CaptureInput from './components/CaptureInput.vue'
 import TaskList from './components/TaskList.vue'
 import Dashboard from './components/Dashboard.vue'
 import PomodoroTimer from './components/PomodoroTimer.vue'
+import DataPanel from './components/DataPanel.vue'
 
-type View = 'dump' | 'today' | 'timer'
+type View = 'dump' | 'today' | 'timer' | 'data'
 const currentView = ref<View>('dump')
 
 const tabs: { id: View; label: string; icon: string }[] = [
   { id: 'dump', label: 'Dump', icon: '🧠' },
   { id: 'today', label: 'Today', icon: '📋' },
   { id: 'timer', label: 'Timer', icon: '⏱️' },
+  { id: 'data', label: 'Data', icon: '⚙️' },
 ]
 </script>
 
@@ -52,6 +54,7 @@ const tabs: { id: View; label: string; icon: string }[] = [
         </template>
         <Dashboard v-else-if="currentView === 'today'" />
         <PomodoroTimer v-else-if="currentView === 'timer'" />
+        <DataPanel v-else-if="currentView === 'data'" />
       </main>
     </div>
   </div>
