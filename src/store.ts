@@ -1,6 +1,6 @@
 import * as Y from 'yjs'
 import { IndexeddbPersistence } from 'y-indexeddb'
-import { ref, type Ref } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import type { Task, Mood } from './types'
 
 const doc = new Y.Doc()
@@ -16,6 +16,14 @@ function syncTasks() {
 yTasks.observe(syncTasks)
 persistence.once('synced', syncTasks)
 
+function isToday(ts: number): boolean {
+  const d = new Date(ts)
+  const now = new Date()
+  return d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate()
+}
+
 export function useTasks() {
   function addTask(text: string, mood: Mood) {
     const task: Task = {
@@ -28,13 +36,28 @@ export function useTasks() {
     yTasks.push([task])
   }
 
-  function toggleComplete(id: string) {
+  function updateTask(id: string, updates: Partial<Omit<Task, 'id' | 'createdAt'>>) {
     const index = yTasks.toArray().findIndex((t) => t.id === id)
     if (index === -1) return
     const task = yTasks.get(index)
     doc.transact(() => {
       yTasks.delete(index, 1)
-      yTasks.insert(index, [{ ...task, completed: !task.completed }])
+      yTasks.insert(index, [{ ...task, ...updates }])
+    })
+  }
+
+  function toggleComplete(id: string) {
+    const index = yTasks.toArray().findIndex((t) => t.id === id)
+    if (index === -1) return
+    const task = yTasks.get(index)
+    const nowCompleted = !task.completed
+    doc.transact(() => {
+      yTasks.delete(index, 1)
+      yTasks.insert(index, [{
+        ...task,
+        completed: nowCompleted,
+        completedAt: nowCompleted ? Date.now() : undefined,
+      }])
     })
   }
 
@@ -44,10 +67,40 @@ export function useTasks() {
     yTasks.delete(index, 1)
   }
 
+  const completedToday = computed(() =>
+    tasks.value.filter((t) => t.completed && t.completedAt && isToday(t.completedAt)).length
+  )
+
+  const totalTasks = computed(() => tasks.value.length)
+
+  const currentStreak = computed(() => {
+    let streak = 0
+    const now = new Date()
+    for (let i = 0; i < 365; i++) {
+      const day = new Date(now)
+      day.setDate(day.getDate() - i)
+      const dayStart = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()
+      const dayEnd = dayStart + 86400000
+      const completed = tasks.value.some(
+        (t) => t.completed && t.completedAt && t.completedAt >= dayStart && t.completedAt < dayEnd
+      )
+      if (completed) {
+        streak++
+      } else if (i > 0) {
+        break
+      }
+    }
+    return streak
+  })
+
   return {
     tasks,
     addTask,
+    updateTask,
     toggleComplete,
     deleteTask,
+    completedToday,
+    totalTasks,
+    currentStreak,
   }
 }
